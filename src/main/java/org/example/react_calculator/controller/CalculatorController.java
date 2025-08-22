@@ -19,6 +19,13 @@ public class CalculatorController {
         this.calculatorService = calculatorService;
     }
 
+    /**
+     * Запускает вычисления в упорядоченном или неупорядоченном режиме.
+     *
+     * @param count   количество итераций на каждую функцию
+     * @param ordered true — упорядоченный вывод, false — неупорядоченный
+     * @return поток строк
+     */
     @GetMapping(value = "/calculate", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> calculate(@RequestParam int count,
                                   @RequestParam(defaultValue = "true") boolean ordered) {

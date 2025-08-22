@@ -21,6 +21,12 @@ import static org.example.react_calculator.entity.Lang.JS;
 import static org.example.react_calculator.entity.Lang.PY;
 import static org.example.react_calculator.entity.Lang.UNKNOWN;
 
+/**
+ * Сервис калькулятора.
+ * Выполняет пользовательские функции на JavaScript (Nashorn) и Python (Jython)
+ * и возвращает результаты вычислений реактивными потоками (Flux).
+ * Поддерживает упорядоченный и неупорядоченный режимы вывода результатов.
+ */
 @Service
 public class CalculatorService {
 
@@ -41,6 +47,12 @@ public class CalculatorService {
         this.fTwoLang = detectLanguage(config.function2());
     }
 
+    /**
+     * Определяет язык исходного кода пользовательской функции.
+     *
+     * @param code исходный код функции
+     * @return Lang: JS, PY или UNKNOWN
+     */
     private Lang detectLanguage(String code) {
         String trimmed = code == null ? "" : code.trim();
         if (trimmed.startsWith("function")) {
@@ -52,6 +64,14 @@ public class CalculatorService {
         }
     }
 
+    /**
+     * Находит и возвращает Engine другого языка по имени.
+     * В случае отсутствия движка пишет в лог и возвращает null.
+     *
+     * @param manager менеджер скриптов
+     * @param name    имя движка (например, "nashorn" или "python")
+     * @return ScriptEngine или null
+     */
     private ScriptEngine findEngine(ScriptEngineManager manager, String name) {
         ScriptEngine engine = null;
         try {
@@ -62,6 +82,13 @@ public class CalculatorService {
         return engine;
     }
 
+    /**
+     * Запускает вычисления в упорядоченном или неупорядоченном режиме.
+     *
+     * @param count   количество итераций на каждую функцию
+     * @param ordered true — упорядоченный вывод, false — неупорядоченный
+     * @return поток строк
+     */
     public Flux<String> calculate(int count, boolean ordered) {
         if (ordered) {
             return ordered(count);
@@ -70,6 +97,14 @@ public class CalculatorService {
         }
     }
 
+    /**
+     * Неупорядоченный (асинхронный) вывод: каждая строка — результат одной функции,
+     * отправляемый по мере готовности, независимо от другой функции.
+     * Формат строки: <номер итерации>, <номер функции>, <результат>, <время>.
+     *
+     * @param count количество итераций на каждую функцию
+     * @return поток строковых результатов без гарантии порядка между функциями
+     */
     public Flux<String> disordered(int count) {
         Flux<String> firstCode = Flux.interval(Duration.ofMillis(config.interval()))
                 .take(count)
@@ -80,6 +115,14 @@ public class CalculatorService {
         return Flux.merge(firstCode, secondCode);
     }
 
+    /**
+     * При упорядоченном выводе результаты обеих функций группируются по итерациям: вывод на клиент
+     * происходит только тогда, когда завершены оба вычисления (функции 1 и функции 2) для текущей итерации.
+     * Формат строки: <№ итерации>, <рез. функции 1>, <время 1>, <бф. функции 1>, <рез. функции 2>, <время 2>, <бф. функции 2>.
+     *
+     * @param count количество итераций на каждую функцию
+     * @return поток строковых результатов, упорядоченных по итерациям
+     */
     public Flux<String> ordered(int count) {
         AtomicInteger fOneCounter = new AtomicInteger(count);
         AtomicInteger fTwoCounter = new AtomicInteger(count);
@@ -99,6 +142,16 @@ public class CalculatorService {
         );
     }
 
+    /**
+     * Выполняет пользовательскую функцию на заданной итерации и возвращает
+     * результат вместе со временем вычисления.
+     * В случае исключения — пишет предупреждение в лог и возвращает текст ошибки в результате.
+     *
+     * @param code исходный код функции
+     * @param iter номер итерации
+     * @param lang язык выполнения
+     * @return результат вычисления с номером итерации и временем
+     */
     private CalculationResult exec(String code, Long iter, Lang lang) {
         long start = System.nanoTime();
         try {
@@ -111,6 +164,18 @@ public class CalculatorService {
         }
     }
 
+    /**
+     * Исполняет код функции в соответствующем движком и возвращает результат.
+     * Ожидается, что код описывает функцию вида:
+     *  - для JS: function f(x) { ... }
+     *  - для Python: def f(x): ...
+     *
+     * @param code исходный код функции
+     * @param x    аргумент функции
+     * @param lang язык выполнения
+     * @return строковое представление результата вычисления
+     * @throws ScriptException при ошибках исполнения скрипта
+     */
     private String evaluate(String code, long x, Lang lang) throws ScriptException {
         if (code == null || code.trim().isEmpty()) {
             return "0";
